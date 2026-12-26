@@ -1,0 +1,148 @@
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LDAP Injection Lab | Netrinix Academy</title>
+<style>
+:root{--bg:#07111b;--panel:#0d1b28;--panel2:#102333;--line:#1e3b4d;--green:#39f2a4;--cyan:#54d9ff;--text:#e8f3f8;--muted:#9bb2c0;--red:#ff6b78;--amber:#ffd166}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0%,#103044 0,transparent 35%),var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:28px max(22px,calc((100% - 1100px)/2));border-bottom:1px solid var(--line);background:#07111bdc}
+.eyebrow{color:var(--green);font-size:12px;letter-spacing:2px;font-weight:800}h1{margin:5px 0;font-size:clamp(25px,4vw,38px)}header p{margin:5px 0;color:var(--muted)}
+main{max-width:1100px;margin:26px auto;padding:0 20px 50px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.card{background:linear-gradient(145deg,var(--panel),#0a1722);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 12px 35px #0003}
+.wide{grid-column:1/-1}h2{font-size:18px;margin:0 0 12px}h3{font-size:14px;margin:16px 0 7px;color:var(--cyan)}
+label{display:block;color:var(--muted);font-size:13px;margin:12px 0 5px}input{width:100%;background:#06101a;border:1px solid #315064;color:var(--text);border-radius:8px;padding:12px;font:14px ui-monospace,monospace;outline:none}input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #54d9ff20}
+button{border:0;border-radius:8px;padding:10px 14px;background:var(--green);color:#04140e;font-weight:800;cursor:pointer;margin:10px 7px 0 0}button.secondary{background:#173449;color:var(--text);border:1px solid #315064}button:hover{filter:brightness(1.08)}
+pre,.terminal{white-space:pre-wrap;overflow-wrap:anywhere;background:#050d14;border:1px solid #1c3545;border-radius:9px;padding:13px;color:#c9f5df;font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;min-height:55px;margin:8px 0}
+.status{padding:10px 12px;border-radius:8px;background:#102333;color:var(--muted);margin-top:12px;min-height:44px}
+.status.good{border:1px solid #1d805b;color:var(--green)}.status.bad{border:1px solid #8a3544;color:#ff9ba4}
+.hint{color:var(--muted);font-size:13px}.tag{display:inline-block;border:1px solid #2a5968;color:var(--cyan);border-radius:99px;padding:3px 9px;font-size:11px;margin-right:5px}
+.flag{display:none;background:#071b15;border:1px solid #22865e;color:var(--green);padding:14px;border-radius:9px;font: bold 16px ui-monospace,monospace;overflow-wrap:anywhere}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.step{background:var(--panel2);padding:12px;border-radius:9px;border:1px solid var(--line)}.step b{color:var(--green);display:block;margin-bottom:4px}
+code{color:#9de8ff}footer{text-align:center;color:var(--muted);padding:0 20px 30px;font-size:12px}
+@media(max-width:760px){main{grid-template-columns:1fr}.wide{grid-column:auto}.steps{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">NETRINIX ACADEMY · CYBERSECURITY INTERNSHIP</div>
+  <h1>LDAP Injection — Interactive Simulation</h1>
+  <p>A deliberately vulnerable, local-only training scenario. No real LDAP server or account is contacted.</p>
+</header>
+
+<main>
+  <section class="card">
+    <span class="tag">LAB 01</span><span class="tag">BEGINNER</span>
+    <h2>Employee Directory Login</h2>
+    <p class="hint">The demo application builds an LDAP-style filter by concatenating the values below. Try normal credentials first, then inspect how special characters affect the simulated filter.</p>
+    <label for="username">Username</label>
+    <input id="username" autocomplete="off" placeholder="e.g. vinit">
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="off" placeholder="e.g. training123">
+    <button id="loginBtn">Submit login</button>
+    <button class="secondary" id="resetBtn">Reset lab</button>
+    <div id="status" class="status" role="status">Awaiting login attempt…</div>
+    <h3>Simulated LDAP filter</h3>
+    <pre id="filter">(uid=...)</pre>
+    <p class="hint">This is a teaching model of unsafe filter construction, not a complete LDAP parser.</p>
+  </section>
+
+  <section class="card">
+    <h2>Directory response</h2>
+    <p class="hint">The simulated server evaluates a simplified filter outcome and returns only training data.</p>
+    <div id="response" class="terminal">No query submitted yet.</div>
+    <h3>Challenge objective</h3>
+    <p>Find a way to make the simulated login logic accept the request without knowing the demo user's password. Then retrieve the challenge flag.</p>
+    <div id="flag" class="flag" aria-live="polite">OffensiveMindset{ldap_filter_logic_bypass}</div>
+    <p class="hint">The flag is a lab artifact. Do not use these techniques against systems without explicit authorization.</p>
+  </section>
+
+  <section class="card wide">
+    <h2>How the vulnerable application works</h2>
+    <div class="steps">
+      <div class="step"><b>1 · User input</b>Username and password are accepted from the login form.</div>
+      <div class="step"><b>2 · Unsafe construction</b>The application inserts raw input into an LDAP-style filter.</div>
+      <div class="step"><b>3 · Filter evaluation</b>The simulated directory decides whether the filter matches.</div>
+    </div>
+    <h3>Vulnerable code concept</h3>
+    <pre>String filter = "(&amp;(uid=" + username + ")(userPassword=" + password + "))";</pre>
+    <p class="hint">Real applications should use correct LDAP filter escaping or safe query-building APIs, enforce least privilege, and avoid constructing filters through raw string concatenation. DN escaping and search-filter escaping are different.</p>
+  </section>
+
+  <section class="card wide">
+    <h2>Trainer discussion</h2>
+    <ul>
+      <li>Why is directly concatenating untrusted input dangerous?</li>
+      <li>How is LDAP filter injection different from SSTI?</li>
+      <li>What evidence would you capture in Burp Suite when testing an authorized lab?</li>
+      <li>How would you fix the vulnerable code?</li>
+    </ul>
+    <p class="hint"><b>Safety note:</b> This page is self-contained and simulates a single login decision in JavaScript. It does not connect to LDAP, Active Directory, a network, or any external service.</p>
+  </section>
+</main>
+<footer>Netrinix Academy · Authorized training simulation only</footer>
+
+<script>
+(() => {
+  const user = document.getElementById('username');
+  const pass = document.getElementById('password');
+  const filter = document.getElementById('filter');
+  const status = document.getElementById('status');
+  const response = document.getElementById('response');
+  const flag = document.getElementById('flag');
+
+  // Demo directory record. This is intentionally simple and exists only in this page.
+  const DEMO_USER = { uid: 'vinit', password: 'training123' };
+
+  function escapeHtml(value) {
+    return value.replace(/[&<>"']/g, ch => ({
+      '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    }[ch]));
+  }
+
+  function submitLogin() {
+    const u = user.value;
+    const p = pass.value;
+
+    // Display the same kind of unsafe filter construction students are learning to recognize.
+    const constructed = '(&(uid=' + u + ')(userPassword=' + p + '))';
+    filter.textContent = constructed;
+
+    // Intentionally simplified vulnerable-lab condition:
+    // the lab demonstrates that a wildcard in the username position can match the demo entry.
+    // It does not parse or execute LDAP syntax and has no connection to a directory service.
+    const wildcardUsername = u.trim() === '*';
+    const normalLogin = u === DEMO_USER.uid && p === DEMO_USER.password;
+
+    if (normalLogin) {
+      status.className = 'status good';
+      status.textContent = 'Demo login successful with the supplied training credentials.';
+      response.textContent = 'LDAP-style result: 1 directory entry matched. uid=vinit';
+      flag.style.display = 'none';
+    } else if (wildcardUsername && p.length > 0) {
+      status.className = 'status good';
+      status.textContent = 'Simulated filter-logic weakness detected: wildcard username matched the demo entry.';
+      response.textContent = 'LDAP-style result: 1 directory entry matched despite an incorrect password. Authentication logic was bypassed in this simulation.';
+      flag.style.display = 'block';
+    } else {
+      status.className = 'status bad';
+      status.textContent = 'Login rejected. No matching directory entry.';
+      response.textContent = 'LDAP-style result: 0 entries matched. Try analysing how the filter is constructed.';
+      flag.style.display = 'none';
+    }
+  }
+
+  document.getElementById('loginBtn').addEventListener('click', submitLogin);
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    user.value = '';
+    pass.value = '';
+    filter.textContent = '(uid=...)';
+    status.className = 'status';
+    status.textContent = 'Lab reset. Awaiting login attempt…';
+    response.textContent = 'No query submitted yet.';
+    flag.style.display = 'none';
+  });
+})();
+</script>
+</body>
+</html>
